@@ -27,7 +27,7 @@ public sealed class RodearkGenerator(ITileSource tiles, ILogger<RodearkGenerator
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public async Task<byte[]> GenerateAsync(SeasonDocument season, DateOnly today, CancellationToken ct)
+    public async Task<byte[]> GenerateAsync(SeasonDocument season, DateOnly today, bool color, CancellationToken ct)
     {
         var name = season.Season ?? "";
         var polygons = RodePolygons.All;
@@ -54,7 +54,7 @@ public sealed class RodearkGenerator(ITileSource tiles, ILogger<RodearkGenerator
                 logger.LogWarning("No polygon for rode {Rode}", rode);
                 continue;
             }
-            maps[rode] = await GetMapAsync(rode, polygons, (int)(contentWidth * PxPerPt), (int)(MapHeight(names.Count) * PxPerPt), ct);
+            maps[rode] = await GetMapAsync(rode, polygons, (int)(contentWidth * PxPerPt), (int)(MapHeight(names.Count) * PxPerPt), color, ct);
         }
 
         var vipps = season.Vipps ?? "";
@@ -133,11 +133,11 @@ public sealed class RodearkGenerator(ITileSource tiles, ILogger<RodearkGenerator
         return document.GeneratePdf();
     }
 
-    private async Task<byte[]> GetMapAsync(string rode, IReadOnlyDictionary<string, double[][]> polygons, int width, int height, CancellationToken ct)
+    private async Task<byte[]> GetMapAsync(string rode, IReadOnlyDictionary<string, double[][]> polygons, int width, int height, bool color, CancellationToken ct)
     {
-        var key = (rode, width, height);
+        var key = (rode, width, height, color);
         if (_maps.TryGetValue(key, out byte[]? cached)) return cached!;
-        var result = await RodeMapRenderer.RenderAsync(rode, polygons, width, height, tiles, ct);
+        var result = await RodeMapRenderer.RenderAsync(rode, polygons, width, height, tiles, color, ct);
         // A map with missing tiles is not cached, so the next download retries them.
         if (result.Complete) _maps.Set(key, result.Jpeg, new MemoryCacheEntryOptions { Size = result.Jpeg.Length, SlidingExpiration = TimeSpan.FromDays(7) });
         else logger.LogWarning("Map for rode {Rode} is missing tiles", rode);

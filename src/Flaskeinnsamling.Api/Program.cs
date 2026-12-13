@@ -74,14 +74,17 @@ seasons.MapPut("/{season}", async (string season, SeasonDocument document, Seaso
 });
 
 // Printable rode sheets, rendered on request. Admin-only because the overview page shows mailbox counts.
-seasons.MapGet("/{season}/rodeark.pdf", async (string season, HttpRequest request, IConfiguration configuration,
+// ?color=true draws the maps in colour (topo tiles, green outline); the default is greyscale.
+seasons.MapGet("/{season}/rodeark.pdf", async (string season, string? color, HttpRequest request, IConfiguration configuration,
     SeasonStore store, RodearkGenerator generator, TimeProvider time, CancellationToken ct) =>
 {
     if (!AdminKeyMiddleware.IsAuthorized(request, configuration)) return Results.Unauthorized();
     if (!Validation.IsSeason(season)) return Invalid("season", "Season must be yyyy-yy.");
+    var inColor = false;
+    if (color is not null && !bool.TryParse(color, out inColor)) return Invalid("color", "Color must be true or false.");
     var doc = await store.GetSeasonAsync(season, ct);
     if (doc is null) return Results.NotFound();
-    var pdf = await generator.GenerateAsync(doc, CollectionSchedule.Today(time), ct);
+    var pdf = await generator.GenerateAsync(doc, CollectionSchedule.Today(time), inColor, ct);
     return Results.File(pdf, "application/pdf", $"rodeark-{season}.pdf");
 });
 
