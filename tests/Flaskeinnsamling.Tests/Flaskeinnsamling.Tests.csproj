@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Flaskeinnsamling.AppHost\Flaskeinnsamling.AppHost.csproj" />
+    <ProjectReference Include="..\..\src\Flaskeinnsamling.Api\Flaskeinnsamling.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
