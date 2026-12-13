@@ -24,9 +24,16 @@ public static class RodeMapRenderer
 
     public sealed record Result(byte[] Jpeg, bool Complete);
 
+    /// <summary>
+    /// Renders the map. Greyscale (default) uses topograatone tiles and a black outline; colour uses
+    /// topo tiles with the bottle-green theme for the outline and neighbours.
+    /// </summary>
     public static async Task<Result> RenderAsync(string rode, IReadOnlyDictionary<string, double[][]> polygons,
-        int width, int height, ITileSource tiles, CancellationToken ct)
+        int width, int height, ITileSource tiles, bool color, CancellationToken ct)
     {
+        var outlineColor = color ? new SKColor(0x1F, 0x7A, 0x4D) : SKColors.Black;
+        var neighbourColor = color ? new SKColor(0x0E, 0x4A, 0x2E) : new SKColor(0x66, 0x66, 0x66);
+
         var ring = polygons[rode].Select(Project).ToArray();
         var (minX, minY, maxX, maxY) = Bounds(ring);
 
@@ -45,12 +52,12 @@ public static class RodeMapRenderer
         var canvas = surface.Canvas;
         canvas.Clear(new SKColor(0xF2, 0xF2, 0xF2));
 
-        var complete = await DrawTilesAsync(canvas, zoom, centerX, centerY, width, height, tiles, ct);
+        var complete = await DrawTilesAsync(canvas, zoom, centerX, centerY, width, height, tiles, color, ct);
 
         // Neighbours are drawn under the fade, their labels on top (like Leaflet's tooltip pane).
         var view = SKRect.Create(-width * 0.1f, -height * 0.1f, width * 1.2f, height * 1.2f);
         var labels = new List<(string Rode, SKPoint At)>();
-        using (var dashed = new SKPaint { Color = new SKColor(0x66, 0x66, 0x66), Style = SKPaintStyle.Stroke, StrokeWidth = Density, IsAntialias = true, PathEffect = SKPathEffect.CreateDash([4 * Density, 4 * Density], 0) })
+        using (var dashed = new SKPaint { Color = neighbourColor, Style = SKPaintStyle.Stroke, StrokeWidth = Density, IsAntialias = true, PathEffect = SKPathEffect.CreateDash([4 * Density, 4 * Density], 0) })
         {
             foreach (var (other, points) in polygons)
             {
@@ -75,12 +82,12 @@ public static class RodeMapRenderer
         }
         using (var halo = new SKPaint { Color = SKColors.White, Style = SKPaintStyle.Stroke, StrokeWidth = 11 * Density, StrokeJoin = SKStrokeJoin.Round, IsAntialias = true })
             canvas.DrawPath(ringPath, halo);
-        using (var line = new SKPaint { Color = SKColors.Black, Style = SKPaintStyle.Stroke, StrokeWidth = 5 * Density, StrokeJoin = SKStrokeJoin.Round, IsAntialias = true })
+        using (var line = new SKPaint { Color = outlineColor, Style = SKPaintStyle.Stroke, StrokeWidth = 5 * Density, StrokeJoin = SKStrokeJoin.Round, IsAntialias = true })
             canvas.DrawPath(ringPath, line);
 
         using var font = new SKFont(Font.Value, 10 * Density);
         foreach (var (label, at) in labels)
-            DrawLabel(canvas, font, label, at.X, at.Y, SKTextAlign.Center, new SKColor(0x66, 0x66, 0x66));
+            DrawLabel(canvas, font, label, at.X, at.Y, SKTextAlign.Center, neighbourColor);
         using var small = new SKFont(Font.Value, 8 * Density);
         DrawLabel(canvas, small, Attribution, width - 4 * Density, height - 4 * Density - small.Size / 2, SKTextAlign.Right, new SKColor(0x33, 0x33, 0x33));
 
@@ -90,7 +97,7 @@ public static class RodeMapRenderer
     }
 
     private static async Task<bool> DrawTilesAsync(SKCanvas canvas, double zoom, double centerX, double centerY,
-        int width, int height, ITileSource tiles, CancellationToken ct)
+        int width, int height, ITileSource tiles, bool color, CancellationToken ct)
     {
         var z = (int)Math.Clamp(Math.Round(zoom), 0, KartverketTileSource.MaxZoom);
         var scale = Math.Pow(2, zoom - z);
@@ -107,7 +114,7 @@ public static class RodeMapRenderer
         var requests = new List<(int X, int Y, Task<byte[]?> Tile)>();
         for (var y = y0; y <= y1; y++)
             for (var x = x0; x <= x1; x++)
-                requests.Add((x, y, tiles.GetTileAsync(z, x, y, ct)));
+                requests.Add((x, y, tiles.GetTileAsync(z, x, y, color, ct)));
         await Task.WhenAll(requests.Select(r => r.Tile));
 
         var complete = true;

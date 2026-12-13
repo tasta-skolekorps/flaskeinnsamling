@@ -143,6 +143,7 @@ td input{width:100%}
 <p class="muted">Rodearket lages av API-et fra lagret rodefordeling: en oversiktsside med alle roder, antall postkasser og navn, og så ett ark med kart per rode som har innsamler. Bare neste innsamling er med. Første nedlasting kan ta et halvt minutt mens kartene hentes.</p>
 <div class="row" id="arkBox">
  <button type="button" id="downloadArk">Last ned rodeark (PDF)</button>
+ <label><input type="checkbox" id="arkColor"> I farger</label>
  <span class="msg"></span>
 </div>
 
@@ -732,12 +733,13 @@ td input{width:100%}
     btn.disabled = true;
     say(msg, 'Lager rodeark …', true);
     try {
-      const res = await fetch(`${base}/api/seasons/${encodeURIComponent(s)}/rodeark.pdf`, {headers: {'X-Admin-Key': key, Accept: 'application/pdf'}, mode: 'cors', cache: 'no-store'});
+      const color = $('arkColor').checked;
+      const res = await fetch(`${base}/api/seasons/${encodeURIComponent(s)}/rodeark.pdf${color ? '?color=true' : ''}`, {headers: {'X-Admin-Key': key, Accept: 'application/pdf'}, mode: 'cors', cache: 'no-store'});
       if (res.status === 401) { forgetKey('Feil admin-nøkkel. Lim inn riktig nøkkel.'); return; }
       if (res.status === 404) throw new Error('Fant ikke sesongen.');
       if (!res.ok) throw new Error('Kunne ikke lage rodearket (HTTP ' + res.status + ').');
       const blob = await res.blob();
-      const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(blob), download: `rodeark-${s}.pdf`});
+      const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(blob), download: `rodeark-${s}${color ? '-farger' : ''}.pdf`});
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       say(msg, Object.keys(drafts).some(isChanged) ? 'Lastet ned. Ulagrede endringer i rodefordelingen er ikke med.' : 'Lastet ned.', true);
     } catch (e) {
