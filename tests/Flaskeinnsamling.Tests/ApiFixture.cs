@@ -60,6 +60,8 @@ public sealed class ApiFixture : IAsyncLifetime
         using var cts = new CancellationTokenSource(StartupTimeout);
         var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Flaskeinnsamling_AppHost>(cts.Token);
         builder.Configuration["Parameters:admin-api-key"] = AdminKey;
+        // Rodeark maps without tiles: tests must not depend on Kartverket.
+        builder.CreateResourceBuilder<ProjectResource>("api").WithEnvironment("Rodeark__Tiles", "off");
 
         // The AppHost gives Azurite a named data volume shared with local dev runs. Drop it so every
         // test run starts from an empty emulator and never touches dev data.

@@ -14,6 +14,14 @@
   <ItemGroup>
     <PackageReference Include="Aspire.Azure.Data.Tables" Version="13.6.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Rodeark\roder.json" LogicalName="Flaskeinnsamling.Api.Rodeark.roder.json" />
+    <EmbeddedResource Include="Rodeark\Lato-Bold.ttf" LogicalName="Flaskeinnsamling.Api.Rodeark.Lato-Bold.ttf" />
   </ItemGroup>
 
 </Project>

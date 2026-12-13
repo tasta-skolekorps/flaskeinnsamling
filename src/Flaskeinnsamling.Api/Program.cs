@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using Flaskeinnsamling.Api;
+using Flaskeinnsamling.Api.Rodeark;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +15,17 @@ builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Encoder = JavaScriptEncoder.Create(UnicodeRanges.All));
 builder.Services.AddSingleton<SeasonStore>();
 builder.Services.AddHostedService<TableInitializer>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<RodearkGenerator>();
+// Rodeark:Tiles=off draws maps without tiles (tests must not hit Kartverket).
+if (string.Equals(builder.Configuration["Rodeark:Tiles"], "off", StringComparison.OrdinalIgnoreCase))
+    builder.Services.AddSingleton<ITileSource, BlankTileSource>();
+else
+{
+    builder.Services.AddHttpClient(KartverketTileSource.HttpClientName, http =>
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Flaskeinnsamling/1.0 (+https://github.com/tasta-skolekorps/flaskeinnsamling)"));
+    builder.Services.AddSingleton<ITileSource, KartverketTileSource>();
+}
 
 var allowedOrigins = ReadOrigins(builder.Configuration);
 var allowLocalhost = builder.Environment.IsDevelopment();
@@ -59,6 +71,18 @@ seasons.MapPut("/{season}", async (string season, SeasonDocument document, Seaso
     if (normalized is null) return Results.ValidationProblem(errors);
     await store.ReplaceSeasonAsync(normalized, ct);
     return Results.NoContent();
+});
+
+// Printable rode sheets, rendered on request. Admin-only because the overview page shows mailbox counts.
+seasons.MapGet("/{season}/rodeark.pdf", async (string season, HttpRequest request, IConfiguration configuration,
+    SeasonStore store, RodearkGenerator generator, TimeProvider time, CancellationToken ct) =>
+{
+    if (!AdminKeyMiddleware.IsAuthorized(request, configuration)) return Results.Unauthorized();
+    if (!Validation.IsSeason(season)) return Invalid("season", "Season must be yyyy-yy.");
+    var doc = await store.GetSeasonAsync(season, ct);
+    if (doc is null) return Results.NotFound();
+    var pdf = await generator.GenerateAsync(doc, CollectionSchedule.Today(time), ct);
+    return Results.File(pdf, "application/pdf", $"rodeark-{season}.pdf");
 });
 
 seasons.MapGet("/{season}/assignments", async (string season, SeasonStore store, CancellationToken ct) =>

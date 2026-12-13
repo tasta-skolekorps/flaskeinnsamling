@@ -8,7 +8,6 @@ html,body{height:100%;margin:0;font-family:system-ui,Arial,sans-serif}
 #map{position:absolute;inset:0;left:var(--side-w)}
 @media (max-width:800px){#map{top:var(--top-h)}body .panel{top:calc(var(--top-h) + 10px)}}
 @media print{#map{left:0;top:0}}
-body.ark .side{display:none}
 .lbl{background:rgba(255,255,255,.9);border:1px solid #444;border-radius:4px;padding:2px 5px;font-size:12px;line-height:1.25;white-space:nowrap;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.35)}
 .lbl b{display:block;font-size:13px}
 .lbl small{display:block;color:#555;font-size:11px}
@@ -30,34 +29,11 @@ body.ark .side{display:none}
 @media print{#toggle{display:none}.panel.collapsed #more{display:block}}
 @page{size:A4;margin:10mm}
 @media print{.leaflet-control-zoom,.leaflet-control-attribution,.panel label,.panel input,#hit{display:none}}
-body.ark,html:has(body.ark){height:auto}
-body.ark{background:#888}
-body.ark #map,body.ark .panel{display:none}
-.page{width:190mm;height:277mm;box-sizing:border-box;margin:10mm auto;padding:6mm;background:#fff;display:flex;flex-direction:column;overflow:hidden;page-break-after:always;break-after:page}
-.page h1{font-size:20pt;margin:0 0 2mm}
-.page p{margin:1mm 0;font-size:10pt}
-.overview .cols{display:flex;gap:6mm;margin-top:3mm}
-.overview table{border-collapse:collapse;font-size:9pt;flex:1;align-self:flex-start}
-.overview th,.overview td{border-bottom:1px solid #ccc;padding:1mm 1.5mm;text-align:left;vertical-align:top}
-.rode header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--glass);padding-bottom:2mm}
-.rode .big{font-size:30pt;font-weight:700;line-height:1}
-.rode .people{margin-top:3mm}
-.rode .people div{display:flex;align-items:baseline;gap:4mm;flex-wrap:wrap}
-.rode .people b{font-size:26pt;line-height:1.2}
-.rode .people span{font-size:14pt;color:#444}
-.rode .facts{display:flex;justify-content:space-between;gap:4mm;margin:3mm 0;font-size:10pt}
-.rode .facts table{border-collapse:collapse;font-size:9pt}
-.rode .facts td{padding:0 2mm 0 0}
-.rode .map{flex:1;border:1px solid #999}
-.rode footer{font-size:9pt;margin-top:2mm;color:#333}
-.nlbl{background:rgba(255,255,255,.75);border:none;box-shadow:none;color:#666;font-size:10px;padding:0 2px}
-@media print{body.ark{background:none}.page{margin:0;padding:0}}
 </style></head><body>
 <nav class="side">
  <a class="brand" href="index.html"><svg width="24" height="48" viewBox="0 0 24 48" aria-hidden="true"><path d="M9 1h6v5l-1 1v7c0 2 6 5 6 11v19a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V25c0-6 6-9 6-11V7L9 6z" fill="#bfe8cf"/><rect x="6" y="27" width="12" height="10" rx="1.5" fill="#d08a2a"/></svg><span><b>Flaskeinnsamling</b><small>Tasta Skolekorps</small></span></a>
  <a href="index.html">Slik foregår det</a>
  <a href="rodekart.html" aria-current="page">Rodekart</a>
- <a href="rodeark-2026-27.pdf">Rodeark<span class="wide"> (PDF)</span></a>
  <a href="vaktliste.html">Vaktliste<span class="wide"> mottak</span></a>
  <a href="kontakt.html">Kontakt</a>
  <div class="side-foot">Sesong 2026-27<br><a href="kontakt.html">Kontakt</a> · Vipps #87153<br><a href="admin.html">Admin</a></div>
@@ -75,7 +51,6 @@ body.ark #map,body.ark .panel{display:none}
  <div class="info" id="info"></div>
  </div>
 </div>
-<div id="ark"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="api.js"></script>
 <script>
@@ -88,16 +63,10 @@ const shownFree=['2011','2022','2025','2107','2108','2110','2111','2113','2115',
 const tileUrl='https://cache.kartverket.no/v1/wmts/1.0.0/topograatone/default/webmercator/{z}/{y}/{x}.png';
 const attribution='© Kartverket · Roder: Stavanger kommune';
 const fmtDate=d=>new Date(d+'T12:00').toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-const fmtShort=d=>new Date(d+'T12:00').toLocaleDateString('nb-NO',{weekday:'long',day:'numeric',month:'long'});
-const addDays=(d,n)=>{const t=new Date(d+'T12:00');t.setDate(t.getDate()+n);return t.toISOString().slice(0,10);};
-const handoutDate=d=>{if(season.handouts[d])return season.handouts[d];const t=new Date(d+'T12:00');t.setDate(t.getDate()-14);while(t.getDay()!==1)t.setDate(t.getDate()-1);return t.toISOString().slice(0,10);};
-const area=r=>r.startsWith('20')?'Sør':'Nord';
-const contactText=season.contactUrl;
 const esc=flaskeApi.esc;
 let assigned=Object.keys(byRode).sort();
 let refreshMap=()=>{};
-// Embedded data above is the fallback. The map renders at once and re-renders when the API answers;
-// ark (PDF) mode waits for the API or its timeout first so window.arkReady still means "all rendered".
+// Embedded data above is the fallback. The map renders at once and re-renders when the API answers.
 const apiDoc=flaskeApi.loadSeason(season.name);
 const embedded=JSON.parse(JSON.stringify({season,byRode,korps}));
 // Puts the embedded data back if applying or rendering API data fails halfway.
@@ -105,14 +74,11 @@ const restoreEmbedded=()=>{
   for(const [k,obj] of Object.entries({season,byRode,korps})){for(const key of Object.keys(obj)) delete obj[key];Object.assign(obj,embedded[k]);}
   assigned=Object.keys(byRode).sort();
 };
-if(new URLSearchParams(location.search).has('ark')) apiDoc.then(doc=>{
-  try{applyApi(doc);}catch(e){console.warn('flaskeApi: using embedded data',e);restoreEmbedded();}
-  renderArk();
-});
-else{renderMap();apiDoc.then(doc=>{
+renderMap();
+apiDoc.then(doc=>{
   try{if(applyApi(doc))refreshMap();}
   catch(e){console.warn('flaskeApi: using embedded data',e);restoreEmbedded();try{refreshMap();}catch(e2){console.warn(e2);}}
-});}
+});
 
 // Overlays API data on the embedded objects. Returns true if anything was applied.
 function applyApi(doc){
@@ -140,54 +106,11 @@ function applyApi(doc){
   return true;
 }
 
-function renderArk(){
-  document.body.classList.add('ark');
-  document.title='Rodeark '+season.name+' – flaskeinnsamling Tasta Skolekorps';
-  const dates=season.collections.map(fmtDate).join(' · ');
-  const table=rs=>'<table><thead><tr><th>Rode</th><th>Ansvarlig</th></tr></thead><tbody>'+rs.map(r=>`<tr><td><b>${r}</b></td><td>${byRode[r].map(esc).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
-  const half=Math.ceil(assigned.length/2);
-  const schedule='<table>'+season.collections.map(d=>`<tr><td>Lapper ut:</td><td>${season.notices[d]?fmtShort(season.notices[d]):fmtShort(addDays(handoutDate(d),2))+', senest '+fmtShort(addDays(handoutDate(d),6))}</td></tr><tr><td><b>Innsamling:</b></td><td><b>${fmtDate(d)}</b></td></tr>`).join('')+'</table>';
-  let html=`<section class="page overview"><h1>Rodefordeling ${season.name}</h1>
-    <p>Tasta Skolekorps · flaskeinnsamling kl. 17–20:30 · mottak på Byfjord skole</p><p>${dates}</p>
-    <div class="cols">${table(assigned.slice(0,half))}${table(assigned.slice(half))}</div>
-    <p style="margin-top:auto">${assigned.length} roder · Kontakt: ${contactText} · Vipps ${esc(season.vipps)}</p></section>`;
-  for(const r of assigned){
-    html+=`<section class="page rode"><header><div><div class="big">Rode ${r}</div><div>${area(r)} · Tasta Skolekorps flaskeinnsamling ${season.name}</div></div></header>
-      <div class="people">${byRode[r].map(n=>`<div><b>${esc(n)}</b><span>${esc(korps[n]||'')}</span></div>`).join('')}</div>
-      <div class="facts">${schedule}</div>
-      <div class="map" id="m${r}"></div>
-      <footer>Samle inn kl. 17–20:30 og lever flasker, bokser og badgen i mottaket på Byfjord skole. Kan du ikke? Finn en erstatter. Kontakt: ${contactText} · Vipps ${esc(season.vipps)}</footer></section>`;
-  }
-  document.getElementById('ark').innerHTML=html;
-  // Maps load one at a time with tile retries; the tile server resets connections under load.
-  const next=i=>{
-    if(i===assigned.length){window.arkReady=true;return;}
-    const r=assigned[i];
-    const m=L.map('m'+r,{zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,zoomSnap:0.25});
-    L.tileLayer(tileUrl,{maxZoom:19,attribution})
-      .on('tileerror',e=>{const t=e.tile,n=(t.retries||0)+1;if(n<=5){t.retries=n;setTimeout(()=>t.src=e.target.getTileUrl(e.coords)+'?r='+n,500*n);}})
-      .once('load',()=>next(i+1)).addTo(m);
-    const ring=polys[r];
-    m.fitBounds(ring,{padding:[20,20],maxZoom:18});
-    const view=m.getBounds().pad(0.1);
-    for(const [o,other] of Object.entries(polys)){
-      if(o===r||!view.intersects(L.latLngBounds(other))) continue;
-      L.polygon(other,{color:'#666',weight:1,fill:false,dashArray:'4 4',interactive:false}).addTo(m)
-        .bindTooltip(o,{permanent:true,direction:'center',className:'nlbl'});
-    }
-    // Fade everything outside the rode so it stands out in black-and-white print.
-    L.polygon([[[-85,-180],[85,-180],[85,180],[-85,180]],ring],{stroke:false,fillColor:'#fff',fillOpacity:0.75,interactive:false}).addTo(m);
-    L.polygon(ring,{color:'#fff',weight:11,fill:false,interactive:false}).addTo(m);
-    L.polygon(ring,{color:'#000',weight:5,fill:false,interactive:false}).addTo(m);
-  };
-  next(0);
-}
-
 function renderMap(){
 const renderInfo=()=>{document.getElementById('info').innerHTML=
   `<p><b>Innsamling</b> kl. 17–20:30:<br>${season.collections.map(fmtDate).join('<br>')}</p>
    <p><b>Mottak:</b> Byfjord skole</p><p><b>Kontakt:</b> <a href="kontakt.html">flaskekomiteen</a></p><p><b>Vipps:</b> ${esc(season.vipps)}</p>
-   <p><a href="index.html">Slik foregår innsamlingen</a><br><a href="rodeark-${season.name}.pdf">Rodeark (PDF)</a></p>`;};
+   <p><a href="index.html">Slik foregår innsamlingen</a></p>`;};
 renderInfo();
 const map=L.map('map',{preferCanvas:true});
 L.tileLayer(tileUrl,{maxZoom:19,attribution}).addTo(map);
