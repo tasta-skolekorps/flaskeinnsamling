@@ -64,8 +64,6 @@ td input{width:100%}
 .ml-head{display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;height:14mm;box-sizing:border-box;padding-bottom:1.5mm;margin-bottom:3mm;border-bottom:.4mm solid #000}
 .ml-head .ml-title{font-size:17pt;font-weight:700}
 .ml-head .ml-meta{font-size:12pt;white-space:nowrap}
-.ml-cols{display:flex;gap:5mm;align-items:flex-start}
-.ml-cols>div{width:calc(50% - 2.5mm)}
 .ml table{width:100%;border-collapse:collapse;table-layout:fixed}
 .ml th,.ml td{height:8mm;padding:0 1.5mm;border:.2mm solid #555;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;text-align:left;color:#000}
 .ml th{background:#ddd;font-weight:700;font-size:11pt}
@@ -690,7 +688,7 @@ td input{width:100%}
   });
 
   // --- Printable reception check-off list ---
-  const ML_ROWS_PER_COL = 30; // Max 60 musicians per A4 page: 14mm header, thead + 30 rows of 8mm.
+  const ML_ROWS_PER_PAGE = 30; // A4 page: 14mm header, thead + 30 rows of 8mm.
   function receptionRows() {
     const byPerson = {};
     for (const [r, names] of Object.entries(doc.assignments || {}))
@@ -700,18 +698,15 @@ td input{width:100%}
   }
   function buildReceptionList(rows, date) {
     const pages = [];
-    for (let i = 0; i < rows.length; i += 2 * ML_ROWS_PER_COL) {
-      const chunk = rows.slice(i, i + 2 * ML_ROWS_PER_COL), half = Math.ceil(chunk.length / 2);
-      pages.push([chunk.slice(0, half), chunk.slice(half)]);
-    }
-    const table = list => `<div><table><colgroup><col><col class="c-rode"><col class="c-lev"><col class="c-sek"></colgroup>
+    for (let i = 0; i < rows.length; i += ML_ROWS_PER_PAGE) pages.push(rows.slice(i, i + ML_ROWS_PER_PAGE));
+    const table = list => `<table><colgroup><col><col class="c-rode"><col class="c-lev"><col class="c-sek"></colgroup>
       <thead><tr><th>Musikant</th><th>Rode</th><th>Levert</th><th>Ant. sekker</th></tr></thead><tbody>`
-      + list.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.rode)}</td><td></td><td></td></tr>`).join('') + '</tbody></table></div>';
+      + list.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.rode)}</td><td></td><td></td></tr>`).join('') + '</tbody></table>';
     const dateText = date ? esc(fmtDate(date)) : '_______________________';
-    $('mottaksliste').innerHTML = pages.map(([left, right], p) => `<div class="ml-page">
+    $('mottaksliste').innerHTML = pages.map((list, p) => `<div class="ml-page">
       <div class="ml-head"><span class="ml-title">Mottaksliste – flaskeinnsamling ${esc(seasonSel.value)}</span>
       <span class="ml-meta">Dato: ${dateText} · ${rows.length} innsamlere${pages.length > 1 ? ` · side ${p + 1} av ${pages.length}` : ''}</span></div>
-      <div class="ml-cols">${table(left)}${right.length ? table(right) : '<div></div>'}</div></div>`).join('');
+      ${table(list)}</div>`).join('');
     return pages.length;
   }
   $('printList').addEventListener('click', () => {
